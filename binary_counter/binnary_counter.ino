@@ -1,0 +1,249 @@
+const int buttonPinIncr = 6;
+const int buttonPinDecr = 2;  // the number of the pushbutton pins
+const int ledBit0 = 11;     
+const int ledBit1 = 10;      
+const int ledBit2 = 9;  
+const int ledBit3 = 8;     
+const int ledBit4 = 7;      
+
+
+int ledArray[] = {ledBit4, ledBit3, ledBit2, ledBit1, ledBit0}; //add more leds here
+
+int storedLedStateBeforeClear[] = {0, 0, 0, 0, 0}; //add more leds here
+
+int ledArrayLength = sizeof(ledArray)/sizeof(ledArray[0]);
+
+int digitalPin = 4;   // KY-037 digital interface
+int analogPin = A0;   // KY-037 analog interface
+int ledPin = 13;      // Arduino LED pin
+int digitalVal;       // digital readings
+int analogVal;        // analog readings
+
+
+int maxNumRepresented = 0;
+
+unsigned long previousTime = 0;
+int interval = 10000; 
+
+
+
+// variables will change:
+int buttonIncrState = 0, buttonDecrState = 0;  // variable for reading the pushbuttons status
+int countValue = 0; // current count
+int prestate = 0;
+
+void setup() {
+    // initialize the LED pin as an output
+    //LED flashes during both increment and decrement of counter
+
+    pinMode(ledBit0, OUTPUT);
+    pinMode(ledBit1, OUTPUT);
+    pinMode(ledBit2, OUTPUT);
+    pinMode(ledBit3, OUTPUT);
+    pinMode(ledBit4, OUTPUT);
+
+    pinMode(digitalPin,INPUT); 
+    pinMode(analogPin, INPUT);
+    pinMode(ledPin,OUTPUT);    
+
+
+    // initialize the pushbutton pin as an input:
+    pinMode(buttonPinIncr, INPUT);
+    pinMode(buttonPinDecr, INPUT);
+    Serial.begin(9600);
+    delay(500);
+
+    maxNumRepresented =  calculateMaxNumRepresentedbByLeds();
+            Serial.println(ledArrayLength);
+
+}
+
+
+
+// Get right most bit
+bool getBitAt0(int num) {
+    return ((num & 1) != 0);
+}
+
+int calculateMaxNumRepresentedbByLeds() {
+    double num = 1.0;
+    for (int i = 0; i < ledArrayLength; i++) {
+        num += (pow(2, i));
+    }
+    return (int)num; // casting double to int returns a reduced value. 31.0 is returned as 30.0 - is this due to number of bits? weird
+}
+
+// -------------------------------------------------------
+
+
+// LED ---------------------- //
+void clearAllLeds() {
+    for (int i = 0; i < ledArrayLength; i++) {
+        digitalWrite(ledArray[i], LOW);
+    }
+}
+
+void storeLedStates() {
+    for (int i = 0; i < ledArrayLength; i++) {
+                Serial.println((","));
+
+        Serial.println(digitalRead(ledArray[i]));
+                Serial.println((","));
+
+        storedLedStateBeforeClear[i] = digitalRead(ledArray[i]);
+    }
+}
+
+void readStoredLedState() {
+    for (int i = 0; i < ledArrayLength; i++) {
+                Serial.println(storedLedStateBeforeClear[i]);
+
+        if (storedLedStateBeforeClear[i] == 0) digitalWrite(ledArray[i], LOW);
+        else if (storedLedStateBeforeClear[i] == 1) digitalWrite(ledArray[i], HIGH);
+    }
+}
+
+void turnOnLed(int index, bool shouldTurnOn) {
+    if (index < 0 || index > (ledArrayLength - 1)) {
+        return;
+    }
+    if (shouldTurnOn) {
+        digitalWrite(ledArray[index], HIGH);
+    } else {
+        digitalWrite(ledArray[index], LOW);
+    }
+}
+// -------------------------------------------------------
+
+
+// Counter ---------------------- //
+
+void updateLedCounter() {
+    int curLedToUpdate = ledArrayLength - 1; // which led is currently being checked
+    int shiftedCounter = countValue;
+
+    int bit0 = getBitAt0(shiftedCounter); // shiftedCounter currently matches countValue
+
+    turnOnLed(curLedToUpdate, bit0 > 0);
+
+    while (shiftedCounter > 0){
+        curLedToUpdate--;
+        shiftedCounter = shiftedCounter >> 1;
+
+        int bit = getBitAt0(shiftedCounter);
+        turnOnLed(curLedToUpdate, bit > 0);
+    }
+
+}
+
+
+void displayCounterAndCheckForUpdates() {
+    
+// read the state of the pushbutton
+    buttonIncrState = digitalRead(buttonPinIncr);
+    buttonDecrState = digitalRead(buttonPinDecr);
+
+    // counter increment if the pushbutton 1 is pressed.
+    if (buttonIncrState == HIGH && prestate == 0 && countValue < maxNumRepresented) {
+        countValue++;
+
+        Serial.print("count value ");
+        Serial.print(countValue);
+
+
+    updateLedCounter();
+    prestate = 1;
+}
+// counter decrement if the pushbutton 2 is pressed.
+    else if (buttonDecrState == HIGH && prestate == 0 && countValue > 0) {
+        countValue--;
+
+        Serial.print("count value ");
+        Serial.print(countValue);
+        Serial.println();
+
+        // // turn LED on
+        // digitalWrite(ledPin, HIGH);
+        // delay(100);
+        //     // turn LED off
+        // digitalWrite(ledPin, LOW);
+
+        updateLedCounter();
+        prestate = 1;
+    } 
+    else if(buttonIncrState == LOW && buttonDecrState == LOW) {
+        prestate = 0;
+    }
+
+}
+
+// -------------------------------------------------------
+
+bool shouldAllowChanges = false;
+bool nonBlockingMillisOngoing = false;
+
+
+// Microphone ------------------------
+void nonBlockingMillis() {
+    unsigned long currentTime = millis();
+
+    // runs every 'interval' secs
+    if ((currentTime - previousTime >= interval) && nonBlockingMillisOngoing) {
+
+        shouldAllowChanges = false;
+        nonBlockingMillisOngoing = false;    
+        storeLedStates();
+        
+        // turn LED off
+        digitalWrite(ledPin, LOW);
+
+        delay(100);
+        clearAllLeds();
+    } else {
+        if (nonBlockingMillisOngoing) {
+            shouldAllowChanges = true;
+        }
+    }
+}
+
+void checkMicrophone() {
+
+  int mn = 1024;
+  int mx = 0;
+
+  for (int i = 0; i < 100; ++i) {
+    int val = analogRead(analogPin);
+    mn = min(mn, val);
+    mx = max(mx, val);
+  }
+
+  int delta = mx - mn;
+
+  if (delta > 10 && !shouldAllowChanges) {
+
+    if (!nonBlockingMillisOngoing){
+        nonBlockingMillisOngoing = true;
+        previousTime = millis();
+        Serial.println("SET NON BLOCKING MILLIS ONGOING");
+    } 
+
+
+    // turn LED on
+    digitalWrite(ledPin, HIGH);
+ 
+    shouldAllowChanges = true;
+    readStoredLedState();
+  }
+
+}
+
+
+void loop() {
+    nonBlockingMillis();
+    checkMicrophone();
+    
+    if (shouldAllowChanges) {
+        displayCounterAndCheckForUpdates();
+    } 
+
+}
