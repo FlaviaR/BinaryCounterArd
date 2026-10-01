@@ -255,7 +255,7 @@ void checkMicrophone() {
 
   int delta = mx - mn;
 
-  if (delta > 10 && !shouldAllowChanges) {
+  if (delta > 30 && !shouldAllowChanges) {
 
     if (!nonBlockingMillisOngoing){
         nonBlockingMillisOngoing = true;
