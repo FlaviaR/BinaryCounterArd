@@ -1,5 +1,10 @@
+#include <ezButton.h>
+
 const int buttonPinIncr = 5;
 const int buttonPinDecr = 2;  // the number of the pushbutton pins
+
+ezButton incButton(5);
+ezButton decButton(2);
 
 // To increase / decrease number of LEDs:
     // Update the variables below
@@ -32,7 +37,7 @@ int analogVal;        // analog readings
 int maxNumRepresented = 0; // maximum possible number to represent with the current available LEDs
 
 unsigned long previousTime = 0;
-int interval = 10000; // ten seconds
+int interval = 20000; // 20 seconds
 
 
 
@@ -65,8 +70,6 @@ void setup() {
     delay(500);
 
     maxNumRepresented =  calculateMaxNumRepresentedbByLeds();
-            Serial.println(ledArrayLength);
-
 }
 
 
@@ -94,12 +97,18 @@ void clearAllLeds() {
     }
 }
 
+void turnOnAllLeds() {
+    for (int i = 0; i < ledArrayLength; i++) {
+        digitalWrite(ledArray[i], HIGH);
+    }
+}
+
 void storeLedStates() {
     for (int i = 0; i < ledArrayLength; i++) {
-                Serial.println((","));
+        //         Serial.println((","));
 
-        Serial.println(digitalRead(ledArray[i]));
-                Serial.println((","));
+        // Serial.println(digitalRead(ledArray[i]));
+        //         Serial.println((","));
 
         storedLedStateBeforeClear[i] = digitalRead(ledArray[i]);
     }
@@ -108,7 +117,7 @@ void storeLedStates() {
 // Reads and physically alters the LEDs to be turned on or off
 void readStoredLedState() {
     for (int i = 0; i < ledArrayLength; i++) {
-                Serial.println(storedLedStateBeforeClear[i]);
+        // Serial.println(storedLedStateBeforeClear[i]);
 
         if (storedLedStateBeforeClear[i] == 0) digitalWrite(ledArray[i], LOW);
         else if (storedLedStateBeforeClear[i] == 1) digitalWrite(ledArray[i], HIGH);
@@ -150,43 +159,57 @@ void updateLedCounter() {
 }
 
 
+int allBtnStates;
+unsigned long btnTimeStamp = 0;
+
 void displayCounterAndCheckForUpdates() {
     
 // read the state of the pushbutton
     buttonIncrState = digitalRead(buttonPinIncr);
     buttonDecrState = digitalRead(buttonPinDecr);
-
-    // counter increment if the pushbutton 1 is pressed.
-    if (buttonIncrState == HIGH && prestate == 0 && countValue < maxNumRepresented) {
-        countValue++;
-
-        Serial.print("count value ");
-        Serial.print(countValue);
+    int allButtonStates = buttonIncrState +  2*buttonDecrState;
 
 
-    updateLedCounter();
-    prestate = 1;
-}
-// counter decrement if the pushbutton 2 is pressed.
-    else if (buttonDecrState == HIGH && prestate == 0 && countValue > 0) {
-        countValue--;
+    if(allButtonStates < 4){ //Any button pressed
+        if(btnTimeStamp == 0) btnTimeStamp = millis(); // debounce 150ms
+        else if(millis() - btnTimeStamp > 150){
 
-        Serial.print("count value ");
-        Serial.print(countValue);
-        Serial.println();
-
-        // // turn LED on
-        // digitalWrite(ledPin, HIGH);
-        // delay(100);
-        //     // turn LED off
-        // digitalWrite(ledPin, LOW);
-
-        updateLedCounter();
-        prestate = 1;
-    } 
-    else if(buttonIncrState == LOW && buttonDecrState == LOW) {
-        prestate = 0;
+            switch(allButtonStates){
+                case 3: handleBothButtonsPressed(); break;
+                case 2: handleButtonDecrement(); break;
+                case 1: handleButtonIncrement(); break;
+                case 0: prestate = 0; break; 
+            }
+            btnTimeStamp = 0; //Reset timestamp
+        }
     }
+}
+
+void handleButtonIncrement() {
+    if (prestate == 0 && countValue < maxNumRepresented) {
+        countValue++;
+        updateLedCounter();
+
+        prestate = 1;
+    }
+}
+
+void handleButtonDecrement() {
+    if (prestate == 0 && countValue > 0) {
+        countValue--;
+        updateLedCounter();
+
+        prestate = 1;
+    }
+}
+
+void handleBothButtonsPressed() {
+    animateLEDsBeforeClear();
+    clearAllLeds();
+
+    countValue = 0;
+
+    prestate = 1;
 
 }
 
@@ -237,7 +260,6 @@ void checkMicrophone() {
     if (!nonBlockingMillisOngoing){
         nonBlockingMillisOngoing = true;
         previousTime = millis();
-        Serial.println("SET NON BLOCKING MILLIS ONGOING");
     } 
 
 
@@ -245,18 +267,48 @@ void checkMicrophone() {
     digitalWrite(ledPin, HIGH);
  
     shouldAllowChanges = true;
+
+    animateLEDsBase();
+
     readStoredLedState();
   }
 
 }
 
+#define FADE_PEDIOD 3000  // fade time is 3 seconds
+unsigned long fadeStartTime;
+
+// To play before current LED counter is displayed
+void animateLEDsBase() {
+    for (int i = ledArrayLength - 1; i >= 0; i--) {
+        digitalWrite(ledArray[i], HIGH);
+        delay(50);
+        digitalWrite(ledArray[i], LOW);
+    } 
+
+    for (int i = 0; i < ledArrayLength; i++) {
+        digitalWrite(ledArray[i], HIGH);
+        delay(50);
+        digitalWrite(ledArray[i], LOW);
+    }
+}
+
+void animateLEDsBeforeClear() {
+    for (int i = 0; i < 3; i++) {
+        turnOnAllLeds();
+        delay(200);
+        clearAllLeds();
+        delay(200);
+
+    } 
+}
 
 void loop() {
     nonBlockingMillis();
     checkMicrophone();
-    
     if (shouldAllowChanges) {
-        displayCounterAndCheckForUpdates();
+         displayCounterAndCheckForUpdates();
     } 
+
 
 }
