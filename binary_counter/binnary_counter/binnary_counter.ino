@@ -1,15 +1,24 @@
-const int buttonPinIncr = 6;
+const int buttonPinIncr = 5;
 const int buttonPinDecr = 2;  // the number of the pushbutton pins
-const int ledBit0 = 11;     
-const int ledBit1 = 10;      
-const int ledBit2 = 9;  
-const int ledBit3 = 8;     
-const int ledBit4 = 7;      
+
+// To increase / decrease number of LEDs:
+    // Update the variables below
+    // Update the variables in the ledArray
+    // Update storedLedStateBeforeClear
+    // Update the pinmodes in the SETUP function
+
+const int ledBit0 = 12;     
+const int ledBit1 = 11;      
+const int ledBit2 = 10;  
+const int ledBit3 = 9;     
+const int ledBit4 = 8;      
+const int ledBit5 = 7;      
+const int ledBit6 = 6;      
 
 
-int ledArray[] = {ledBit4, ledBit3, ledBit2, ledBit1, ledBit0}; //add more leds here
+int ledArray[] = {ledBit6, ledBit5, ledBit4, ledBit3, ledBit2, ledBit1, ledBit0}; //add more leds here
 
-int storedLedStateBeforeClear[] = {0, 0, 0, 0, 0}; //add more leds here
+int storedLedStateBeforeClear[] = {0, 0, 0, 0, 0, 0, 0}; //currently stored LED states (0 is low, 1 is high)
 
 int ledArrayLength = sizeof(ledArray)/sizeof(ledArray[0]);
 
@@ -20,10 +29,10 @@ int digitalVal;       // digital readings
 int analogVal;        // analog readings
 
 
-int maxNumRepresented = 0;
+int maxNumRepresented = 0; // maximum possible number to represent with the current available LEDs
 
 unsigned long previousTime = 0;
-int interval = 10000; 
+int interval = 10000; // ten seconds
 
 
 
@@ -41,6 +50,8 @@ void setup() {
     pinMode(ledBit2, OUTPUT);
     pinMode(ledBit3, OUTPUT);
     pinMode(ledBit4, OUTPUT);
+    pinMode(ledBit5, OUTPUT);
+    pinMode(ledBit6, OUTPUT);
 
     pinMode(digitalPin,INPUT); 
     pinMode(analogPin, INPUT);
@@ -94,6 +105,7 @@ void storeLedStates() {
     }
 }
 
+// Reads and physically alters the LEDs to be turned on or off
 void readStoredLedState() {
     for (int i = 0; i < ledArrayLength; i++) {
                 Serial.println(storedLedStateBeforeClear[i]);
@@ -118,6 +130,7 @@ void turnOnLed(int index, bool shouldTurnOn) {
 
 // Counter ---------------------- //
 
+// Update the physical  state of the LEDs
 void updateLedCounter() {
     int curLedToUpdate = ledArrayLength - 1; // which led is currently being checked
     int shiftedCounter = countValue;
